@@ -1,0 +1,138 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: expense-fraud-detector-processing
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/expense_fraud_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      connection-timeout: 20000
+      
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        use_sql_comments: true
+        
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: expense-processing-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.frauddetector.dto,java.util,java.lang
+        spring.json.add.type.headers: false
+      max-poll-records: 100
+      session-timeout-ms: 30000
+      heartbeat-interval-ms: 10000
+
+# Logging configuration
+logging:
+  level:
+    com.frauddetector: INFO
+    org.springframework.kafka: INFO
+    org.drools: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/expense-processing.log
+    max-size: 100MB
+    max-history: 30
+
+# Management endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+    metrics:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: expense-fraud-detector-processing
+
+# Custom application properties
+app:
+  fraud-detection:
+    ml-service-url: http://localhost:8000
+    processing-timeout-ms: 30000
+    high-risk-threshold: 0.7
+    medium-risk-threshold: 0.4
+    
+  drools:
+    rules-file: classpath:rules/fraud-detection-rules.drl
+    session-name: fraud-detection-session
+    
+  kafka:
+    topics:
+      expense-events: expense-events
+      fraud-analysis-events: fraud-analysis-events
+      dead-letter: expense-dlq
+    consumer:
+      poll-timeout-ms: 5000
+      retry-attempts: 3
+      retry-delay-ms: 1000
+
+---
+# Docker profile
+spring:
+  config:
+    activate:
+      on-profile: docker
+      
+  datasource:
+    url: jdbc:postgresql://postgres:5432/expense_fraud_db
+    
+  kafka:
+    bootstrap-servers: kafka:9092
+
+app:
+  fraud-detection:
+    ml-service-url: http://ml-service:8000
+
+---
+# Production profile
+spring:
+  config:
+    activate:
+      on-profile: prod
+      
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://postgres:5432/expense_fraud_db}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+
+app:
+  fraud-detection:
+    ml-service-url: ${ML_SERVICE_URL:http://ml-service:8000}
+
+logging:
+  level:
+    com.frauddetector: INFO
+    root: WARN

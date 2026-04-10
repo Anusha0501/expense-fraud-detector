@@ -1,0 +1,159 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: expense-fraud-detector-api
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/expense_fraud_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      connection-timeout: 20000
+      
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 20
+          order_inserts: true
+          order_updates: true
+        batch_versioned_data: true
+        
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      retries: 3
+      linger-ms: 10
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+        
+  # Jackson configuration
+  jackson:
+    time-zone: UTC
+    date-format: yyyy-MM-dd'T'HH:mm:ss'Z'
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+# Logging configuration
+logging:
+  level:
+    com.frauddetector: INFO
+    org.springframework.kafka: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/expense-api.log
+    max-size: 100MB
+    max-history: 30
+
+# Management endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,env
+  endpoint:
+    health:
+      show-details: always
+    metrics:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: expense-fraud-detector-api
+
+# Custom application properties
+app:
+  fraud-detection:
+    ml-service-url: http://localhost:8000
+    duplicate-tolerance: 100.00
+    high-amount-threshold: 50000.00
+    processing-timeout-ms: 30000
+    
+  kafka:
+    topics:
+      expense-events: expense-events
+      fraud-analysis-events: fraud-analysis-events
+      dead-letter: expense-dlq
+    consumer:
+      group-id: expense-processing-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 100
+      session-timeout-ms: 30000
+      heartbeat-interval-ms: 10000
+
+---
+# Development profile
+spring:
+  config:
+    activate:
+      on-profile: dev
+      
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: create-drop
+      
+  kafka:
+    bootstrap-servers: localhost:9092
+
+logging:
+  level:
+    com.frauddetector: DEBUG
+    org.springframework.kafka: DEBUG
+
+---
+# Production profile
+spring:
+  config:
+    activate:
+      on-profile: prod
+      
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+      
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://postgres:5432/expense_fraud_db}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+
+app:
+  fraud-detection:
+    ml-service-url: ${ML_SERVICE_URL:http://ml-service:8000}
+
+logging:
+  level:
+    com.frauddetector: INFO
+    org.springframework.kafka: WARN
+    root: WARN

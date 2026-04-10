@@ -1,0 +1,46 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  # - "first_rules.yml"
+  # - "second_rules.yml"
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # API Service
+  - job_name: 'expense-api-service'
+    static_configs:
+      - targets: ['api-service:8080']
+    metrics_path: '/api/actuator/prometheus'
+    scrape_interval: 30s
+
+  # Processing Service
+  - job_name: 'expense-processing-service'
+    static_configs:
+      - targets: ['processing-service:8080']
+    metrics_path: '/actuator/prometheus'
+    scrape_interval: 30s
+
+  # ML Service
+  - job_name: 'expense-ml-service'
+    static_configs:
+      - targets: ['ml-service:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Kafka (if JMX exporter is available)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka:9308']
+    scrape_interval: 30s
+
+  # PostgreSQL (if exporter is available)
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:9187']
+    scrape_interval: 30s

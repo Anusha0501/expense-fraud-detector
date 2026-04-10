@@ -1,0 +1,190 @@
+package com.frauddetector.rules
+
+import com.frauddetector.drools.ExpenseFact;
+import com.frauddetector.drools.RuleResult;
+import com.frauddetector.model.ExpenseCategory;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.DayOfWeek;
+
+// Rule 1: High Amount Rule - Flag expenses above threshold
+rule "High Amount Rule"
+    when
+        $expense : ExpenseFact(amount > 50000)
+    then
+        System.out.println("RULE TRIGGERED: High Amount Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("HIGH_AMOUNT");
+        $expense.getRuleResult().addScore(0.7);
+        $expense.getRuleResult().setReason("Expense amount exceeds INR 50,000 threshold");
+end
+
+// Rule 2: Very High Amount Rule - Flag extremely high expenses
+rule "Very High Amount Rule"
+    when
+        $expense : ExpenseFact(amount > 200000)
+    then
+        System.out.println("RULE TRIGGERED: Very High Amount Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("VERY_HIGH_AMOUNT");
+        $expense.getRuleResult().addScore(0.9);
+        $expense.getRuleResult().setReason("Expense amount exceeds INR 200,000 threshold");
+end
+
+// Rule 3: Weekend Submission Rule - Flag expenses submitted on weekends
+rule "Weekend Submission Rule"
+    when
+        $expense : ExpenseFact(timestamp.getDayOfWeek() == DayOfWeek.SATURDAY || 
+                              timestamp.getDayOfWeek() == DayOfWeek.SUNDAY)
+    then
+        System.out.println("RULE TRIGGERED: Weekend Submission Rule - Day: " + $expense.getTimestamp().getDayOfWeek());
+        $expense.getRuleResult().addFlag("WEEKEND_SUBMISSION");
+        $expense.getRuleResult().addScore(0.3);
+        $expense.getRuleResult().setReason("Expense submitted on weekend");
+end
+
+// Rule 4: Late Night Submission Rule - Flag expenses submitted between 10 PM and 6 AM
+rule "Late Night Submission Rule"
+    when
+        $expense : ExpenseFact(timestamp.getHour() >= 22 || timestamp.getHour() <= 6)
+    then
+        System.out.println("RULE TRIGGERED: Late Night Submission Rule - Hour: " + $expense.getTimestamp().getHour());
+        $expense.getRuleResult().addFlag("LATE_NIGHT_SUBMISSION");
+        $expense.getRuleResult().addScore(0.2);
+        $expense.getRuleResult().setReason("Expense submitted during late night hours");
+end
+
+// Rule 5: Category Threshold Rules - Travel
+rule "Travel High Amount Rule"
+    when
+        $expense : ExpenseFact(category == ExpenseCategory.TRAVEL, amount > 75000)
+    then
+        System.out.println("RULE TRIGGERED: Travel High Amount Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("TRAVEL_HIGH_AMOUNT");
+        $expense.getRuleResult().addScore(0.5);
+        $expense.getRuleResult().setReason("Travel expense exceeds INR 75,000");
+end
+
+// Rule 6: Category Threshold Rules - Food
+rule "Food High Amount Rule"
+    when
+        $expense : ExpenseFact(category == ExpenseCategory.FOOD, amount > 5000)
+    then
+        System.out.println("RULE TRIGGERED: Food High Amount Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("FOOD_HIGH_AMOUNT");
+        $expense.getRuleResult().addScore(0.4);
+        $expense.getRuleResult().setReason("Food expense exceeds INR 5,000");
+end
+
+// Rule 7: Category Threshold Rules - Hotel
+rule "Hotel High Amount Rule"
+    when
+        $expense : ExpenseFact(category == ExpenseCategory.HOTEL, amount > 15000)
+    then
+        System.out.println("RULE TRIGGERED: Hotel High Amount Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("HOTEL_HIGH_AMOUNT");
+        $expense.getRuleResult().addScore(0.4);
+        $expense.getRuleResult().setReason("Hotel expense exceeds INR 15,000");
+end
+
+// Rule 8: Category Threshold Rules - Entertainment
+rule "Entertainment High Amount Rule"
+    when
+        $expense : ExpenseFact(category == ExpenseCategory.ENTERTAINMENT, amount > 10000)
+    then
+        System.out.println("RULE TRIGGERED: Entertainment High Amount Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("ENTERTAINMENT_HIGH_AMOUNT");
+        $expense.getRuleResult().addScore(0.3);
+        $expense.getRuleResult().setReason("Entertainment expense exceeds INR 10,000");
+end
+
+// Rule 9: Round Number Rule - Flag suspicious round numbers
+rule "Round Number Rule"
+    when
+        $expense : ExpenseFact(amount.remainder(new BigDecimal("1000")) == 0 && amount > 10000)
+    then
+        System.out.println("RULE TRIGGERED: Round Number Rule - Amount: " + $expense.getAmount());
+        $expense.getRuleResult().addFlag("ROUND_NUMBER");
+        $expense.getRuleResult().addScore(0.2);
+        $expense.getRuleResult().setReason("Expense amount is suspiciously round");
+end
+
+// Rule 10: Multiple Risk Factors Rule - Increase score for multiple flags
+rule "Multiple Risk Factors Rule"
+    when
+        $expense : ExpenseFact(ruleResult.flagCount >= 3)
+    then
+        System.out.println("RULE TRIGGERED: Multiple Risk Factors Rule - Flag Count: " + $expense.getRuleResult().getFlagCount());
+        $expense.getRuleResult().addScore(0.3);
+        $expense.getRuleResult().setReason("Multiple risk factors detected");
+end
+
+// Rule 11: Zero Description Rule - Flag expenses with minimal description
+rule "Zero Description Rule"
+    when
+        $expense : ExpenseFact(description.length() < 10)
+    then
+        System.out.println("RULE TRIGGERED: Zero Description Rule - Description: " + $expense.getDescription());
+        $expense.getRuleResult().addFlag("MINIMAL_DESCRIPTION");
+        $expense.getRuleResult().addScore(0.1);
+        $expense.getRuleResult().setReason("Expense description is too brief");
+end
+
+// Rule 12: Future Timestamp Rule - Flag expenses with future timestamps
+rule "Future Timestamp Rule"
+    when
+        $expense : ExpenseFact(timestamp.isAfter(LocalDateTime.now()))
+    then
+        System.out.println("RULE TRIGGERED: Future Timestamp Rule - Timestamp: " + $expense.getTimestamp());
+        $expense.getRuleResult().addFlag("FUTURE_TIMESTAMP");
+        $expense.getRuleResult().addScore(0.8);
+        $expense.getRuleResult().setReason("Expense timestamp is in the future");
+end
+
+// Rule 13: Old Expense Rule - Flag very old expenses (submitted late)
+rule "Old Expense Rule"
+    when
+        $expense : ExpenseFact(timestamp.isBefore(LocalDateTime.now().minusDays(30)))
+    then
+        System.out.println("RULE TRIGGERED: Old Expense Rule - Timestamp: " + $expense.getTimestamp());
+        $expense.getRuleResult().addFlag("OLD_EXPENSE");
+        $expense.getRuleResult().addScore(0.3);
+        $expense.getRuleResult().setReason("Expense submitted more than 30 days after occurrence");
+end
+
+// Rule 14: Employee Daily Limit Rule - Check if employee exceeds daily limit
+rule "Employee Daily Limit Rule"
+    when
+        $expense : ExpenseFact(totalDailyExpenses > 50000)
+    then
+        System.out.println("RULE TRIGGERED: Employee Daily Limit Rule - Daily Total: " + $expense.getTotalDailyExpenses());
+        $expense.getRuleResult().addFlag("DAILY_LIMIT_EXCEEDED");
+        $expense.getRuleResult().addScore(0.4);
+        $expense.getRuleResult().setReason("Employee daily expense limit exceeded");
+end
+
+// Rule 15: Suspicious Pattern Rule - Weekend + Late Night + High Amount
+rule "Suspicious Pattern Rule"
+    when
+        $expense : ExpenseFact(
+            (timestamp.getDayOfWeek() == DayOfWeek.SATURDAY || timestamp.getDayOfWeek() == DayOfWeek.SUNDAY) &&
+            (timestamp.getHour() >= 22 || timestamp.getHour() <= 6) &&
+            amount > 25000
+        )
+    then
+        System.out.println("RULE TRIGGERED: Suspicious Pattern Rule - Weekend + Late Night + High Amount");
+        $expense.getRuleResult().addFlag("SUSPICIOUS_PATTERN");
+        $expense.getRuleResult().addScore(0.6);
+        $expense.getRuleResult().setReason("Suspicious pattern: Weekend + Late Night + High Amount");
+end
+
+// Rule 16: Category Mismatch Rule - Suspicious combinations
+rule "Category Mismatch Rule"
+    when
+        $expense : ExpenseFact(
+            category == ExpenseCategory.OFFICE && amount > 20000
+        )
+    then
+        System.out.println("RULE TRIGGERED: Category Mismatch Rule - Office expense with high amount");
+        $expense.getRuleResult().addFlag("CATEGORY_MISMATCH");
+        $expense.getRuleResult().addScore(0.3);
+        $expense.getRuleResult().setReason("Office supplies expense is unusually high");
+end
